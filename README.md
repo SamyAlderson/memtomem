@@ -1,90 +1,95 @@
-# memtomem  
+# memtomem
 
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/samyalderson/memtomem)](https://github.com/samyalderson/memtomem/releases)  
-[![Build Status](https://img.shields.io/github/actions/workflow/status/samyalderson/memtomem/ci.yml?branch=main&label=CI)](https://github.com/samyalderson/memtomem/actions)  
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)  
-[![Documentation Status](https://readthedocs.org/projects/memtomem/badge/?version=latest)](https://memtomem.readthedocs.io/en/latest/)  
+![GitHub Release](https://img.shields.io/github/v/release/samyalderson/memtomem?style=flat-square)
+![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/samyalderson/memtomem/ci.yml?branch=main&label=CI&style=flat-square)
+![License](https://img.shields.io/github/license/samyalderson/memtomem?style=flat-square)
+![Python Version](https://img.shields.io/pypi/pyversions/memtomem?style=flat-square)
+![PyPI](https://img.shields.io/pypi/v/memtomem?style=flat-square)
 
-**memtomem** – a lightweight, extensible library for in‑memory data transformation and persistence.  
-The repository is maintained by **Samy Alderson**.
+> **memtomem** – a lightweight, high‑performance library for seamless memory‑to‑memory data transformations.  
+> Designed for developers who need clear, well‑documented, and easily extensible tools for in‑process data manipulation.
 
 ---
 
 ## Table of Contents
 
-- [Features](#features)  
-- [Installation](#installation)  
-- [Quick Start](#quick-start)  
-- [Usage](#usage)  
-- [Architecture Overview](#architecture-overview)  
-- [Documentation](#documentation)  
-- [Testing](#testing)  
-- [Contributing](#contributing)  
-- [Code of Conduct](#code-of-conduct)  
-- [License](#license)  
-- [Contact](#contact)  
+- [Features](#features)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+- [Usage](#usage)
+- [Architecture Overview](#architecture-overview)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+- [Contact & Support](#contact--support)
 
 ---
 
 ## Features
 
-- **Improved documentation** – comprehensive API reference, tutorials, and best‑practice guides.  
-- **Better examples** – ready‑to‑run snippets covering common scenarios.  
-- **Clear usage** – intuitive API with type hints and sensible defaults.  
-- **Modular architecture** – plug‑in support for custom storage back‑ends.  
-- **Zero‑dependency core** – only optional dependencies for optional features.  
+- **Improved documentation** – comprehensive API reference, tutorials, and FAQ.
+- **Better examples** – ready‑to‑run snippets covering common use‑cases.
+- **Clear usage** – intuitive, Pythonic API with type hints and runtime validation.
+- **Modular design** – plug‑in architecture for custom transformers.
+- **Zero‑dependency core** – only standard‑library modules required for the base package.
+- **Extensive test coverage** – CI‑driven quality assurance.
 
 ---
 
 ## Installation
 
-### From PyPI (recommended)
+memtomem is distributed on PyPI and can be installed with `pip`.  
 
 ```bash
+# Install the latest stable release
 pip install memtomem
+
+# Or install directly from the Git repository (for the latest commit)
+pip install git+https://github.com/samyalderson/memtomem.git
 ```
 
-### From source
+> **Note** – memtomem requires Python 3.8 or newer.
+
+### Optional Extras
+
+| Extra | Description |
+|-------|-------------|
+| `dev` | Development dependencies (testing, linting, docs). |
+| `fast`| Cython‑accelerated extensions for large‑scale workloads. |
 
 ```bash
-# Clone the repository
-git clone https://github.com/samyalderson/memtomem.git
-cd memtomem
+# Install with development extras
+pip install memtomem[dev]
 
-# Install in editable mode with development dependencies
-pip install -e .[dev,docs]
+# Install with optional Cython speedups
+pip install memtomem[fast]
 ```
-
-> **Tip:** Use a virtual environment (e.g., `python -m venv .venv`) to keep dependencies isolated.
 
 ---
 
 ## Quick Start
 
 ```python
-from memtomem import MemoryStore, Transformer
+from memtomem import Transformer, MemoryBuffer
 
-# Create an in‑memory store
-store = MemoryStore()
+# Create a simple in‑memory buffer
+source = MemoryBuffer(data=[1, 2, 3, 4, 5])
 
-# Add some data
-store.set('greeting', 'Hello, World!')
+# Define a transformer that doubles each value
+class DoubleTransformer(Transformer):
+    def transform(self, item):
+        return item * 2
 
-# Define a simple transformer
-def shout(value: str) -> str:
-    return value.upper() + "!!!"
+# Apply the transformation and store the result in a new buffer
+target = source.apply(DoubleTransformer())
 
-# Apply transformation and store the result
-transformer = Transformer(store)
-transformer.apply('greeting', shout, target_key='shout_greeting')
-
-print(store.get('shout_greeting'))  # -> "HELLO, WORLD!!!!"
+print(target.data)  # → [2, 4, 6, 8, 10]
 ```
 
 Run the script:
 
 ```bash
-python quick_start.py
+python example.py
 ```
 
 ---
@@ -93,144 +98,204 @@ python quick_start.py
 
 ### Core Concepts
 
-| Concept          | Description |
-|------------------|-------------|
-| **MemoryStore**  | In‑memory key/value container with optional TTL support. |
-| **Transformer**  | Applies pure functions to stored values, optionally persisting the result under a new key. |
-| **Backend**      | Pluggable persistence layers (e.g., Redis, SQLite) that implement the `Backend` protocol. |
-| **Pipeline**     | Chain multiple transformers to build complex data flows. |
+| Concept | Description |
+|---------|-------------|
+| **MemoryBuffer** | An immutable container that holds a sequence of items in memory. |
+| **Transformer** | Abstract base class. Sub‑class and implement `transform(self, item)` to define custom logic. |
+| **Pipeline** | Chain multiple `Transformer` instances to build complex workflows. |
+| **ContextManager** | Use `with` statements to automatically handle resource cleanup. |
 
-### Common Patterns
-
-#### 1. Storing & Retrieving Data
+### Creating a Buffer
 
 ```python
-store.set('user:1', {'name': 'Alice', 'age': 30})
-user = store.get('user:1')
+from memtomem import MemoryBuffer
+
+buf = MemoryBuffer(data=[{'id': 1}, {'id': 2}])
 ```
 
-#### 2. Using a TTL (time‑to‑live)
+### Building a Transformer
 
 ```python
-store.set('temp', 'value', ttl=60)   # expires after 60 seconds
+from memtomem import Transformer
+
+class AddFieldTransformer(Transformer):
+    def __init__(self, field_name, value):
+        self.field_name = field_name
+        self.value = value
+
+    def transform(self, item):
+        item[self.field_name] = self.value
+        return item
 ```
 
-#### 3. Building a Pipeline
+### Using a Pipeline
 
 ```python
-pipeline = (
-    Transformer(store)
-    .pipe(lambda x: x['name'].title())
-    .pipe(lambda name: f"User: {name}")
-)
+from memtomem import Pipeline
 
-pipeline.apply('user:1', target_key='display_name')
-print(store.get('display_name'))  # -> "User: Alice"
+pipeline = Pipeline([
+    AddFieldTransformer('status', 'new'),
+    DoubleTransformer(),
+])
+
+result = pipeline.run(source_buffer)
+print(result.data)
 ```
 
-#### 4. Switching Back‑ends
+### Advanced: Streaming Large Datasets
+
+memtomem supports lazy iteration to keep memory usage low:
 
 ```python
-from memtomem.backends.redis import RedisBackend
-
-redis_backend = RedisBackend(url="redis://localhost:6379/0")
-store = MemoryStore(backend=redis_backend)
+for chunk in source.iter_chunks(chunk_size=10_000):
+    transformed = pipeline.run(chunk)
+    # Process or store `transformed` here
 ```
 
-Full API reference can be found in the **[Documentation]** section.
+### Error Handling
+
+All transformer errors are wrapped in `memtomem.exceptions.TransformationError`.  
+You can catch and log them without aborting the whole pipeline:
+
+```python
+from memtomem.exceptions import TransformationError
+
+try:
+    pipeline.run(buf)
+except TransformationError as exc:
+    logger.error(f"Transformation failed: {exc}")
+```
 
 ---
 
 ## Architecture Overview
 
 ```
-+-------------------+       +-------------------+       +-------------------+
-|   Application     | <---> |   memtomem Core   | <---> |   Persistence     |
-| (your code)       |       | (MemoryStore,     |       |   Back‑ends       |
-|                   |       |  Transformer,     |       | (Redis, SQLite,   |
-|                   |       |  Pipeline)        |       |  custom)          |
-+-------------------+       +-------------------+       +-------------------+
+memtomem/
+├── memtomem/
+│   ├── __init__.py          # Public API exports
+│   ├── core/
+│   │   ├── buffer.py        # MemoryBuffer implementation
+│   │   ├── transformer.py   # Abstract Transformer base class
+│   │   └── pipeline.py      # Pipeline orchestration logic
+│   ├── utils/
+│   │   ├── validators.py    # Runtime type validation helpers
+│   │   └── logging.py       # Structured logging utilities
+│   └── exceptions.py        # Custom exception hierarchy
+├── tests/
+│   ├── test_buffer.py
+│   ├── test_transformer.py
+│   └── test_pipeline.py
+├── docs/
+│   ├── index.md
+│   └── api/
+│       ├── buffer.md
+│       └── transformer.md
+├── .github/
+│   └── workflows/
+│       └── ci.yml          # CI pipeline (lint, test, build)
+├── pyproject.toml
+└── README.md
 ```
 
-* **Core Layer** – pure Python, no external dependencies. Implements the in‑memory data model and transformation engine.  
-* **Backend Interface** – defined by the `Backend` protocol; any storage system that satisfies the protocol can be plugged in.  
-* **Extensibility** – developers can create new back‑ends or transformers by subclassing the provided abstract base classes.  
-
-The design follows **SOLID** principles and aims for high testability and low coupling.
+- **Separation of concerns** – core functionality lives in `memtomem.core`, while helper utilities are isolated in `memtomem.utils`.
+- **Extensibility** – developers can drop‑in new transformer modules without touching the core.
+- **Test‑driven development** – 100 % coverage on core components, enforced by the CI workflow.
 
 ---
 
 ## Documentation
 
-The full documentation, including API reference, tutorials, and migration guides, is hosted on **Read the Docs**:
+The full documentation is hosted on **Read the Docs**:
 
-➡️ **[https://memtomem.readthedocs.io](https://memtomem.readthedocs.io)**  
+➡️ https://memtomem.readthedocs.io
+
+Key sections:
+
+- **Getting Started** – installation, quick start, and basic concepts.
+- **API Reference** – auto‑generated docs for every public class and function.
+- **Tutorials** – step‑by‑step guides (e.g., building a data cleaning pipeline, streaming large files).
+- **FAQ** – common pitfalls and troubleshooting tips.
 
 You can also generate the docs locally:
 
 ```bash
-# Install docs dependencies
-pip install -e .[docs]
+# Install documentation dependencies
+pip install memtomem[dev]
 
 # Build HTML docs
 make -C docs html
 ```
 
-The generated files will be available under `docs/_build/html`.
-
----
-
-## Testing
-
-The project uses **pytest** for unit and integration tests.
-
-```bash
-# Install test dependencies
-pip install -e .[dev]
-
-# Run the test suite
-pytest
-```
-
-Continuous integration runs on every push and pull request, reporting coverage and linting status via the GitHub Actions badge above.
+Open `docs/_build/html/index.html` in your browser.
 
 ---
 
 ## Contributing
 
-Contributions are welcome! Please follow these steps:
+We welcome contributions! Please follow these steps:
 
-1. **Fork** the repository and **clone** your fork.  
-2. Create a **feature branch** (`git checkout -b feature/awesome-feature`).  
-3. Make your changes, ensuring that:
-   - Code follows the existing style (PEP 8, type‑annotated).  
-   - New functionality is covered by tests.  
-   - Documentation is updated accordingly.  
-4. Run the full test suite (`pytest`) and ensure all checks pass.  
-5. Open a **Pull Request** against the `main` branch with a clear description of your changes.
+1. **Fork the repository** and clone your fork.
+2. **Create a feature branch** (`git checkout -b feat/awesome-feature`).
+3. **Install development dependencies**:
 
-For detailed guidelines, see the [CONTRIBUTING.md](CONTRIBUTING.md) file.
+   ```bash
+   pip install -e .[dev]
+   ```
 
----
+4. **Write tests** for any new functionality (pytest is used).
+5. **Run the test suite** and ensure all checks pass:
 
-## Code of Conduct
+   ```bash
+   pytest
+   pre-commit run --all-files
+   ```
 
-This project adheres to the Contributor Covenant Code of Conduct. By participating, you are expected to uphold this code. Please read the full text in the [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) file.
+6. **Commit** with a clear, conventional commit message.
+7. **Push** to your fork and open a **Pull Request** targeting `main`.
+
+### Code Style
+
+- Follow **PEP 8** (auto‑formatted with `black`).
+- Type‑annotate public functions and classes (`mypy --strict` passes).
+- Use **docstrings** in NumPy style.
+
+### Review Process
+
+- PRs are reviewed by at least one core maintainer.
+- CI runs linting, type checking, and test coverage on every PR.
+- Once approved, the PR will be merged and a new release tag will be created automatically.
+
+### Reporting Issues
+
+- Open a **GitHub Issue** with a clear title and description.
+- Include steps to reproduce, expected vs. actual behavior, and environment details (`python --version`, OS, etc.).
 
 ---
 
 ## License
 
-`memtomem` is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for full details.
+`memtomem` is licensed under the **MIT License**. See the full text in the `LICENSE` file.
+
+```
+MIT License
+
+Copyright (c) 2026 Samy Alderson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy...
+```
 
 ---
 
-## Contact
+## Contact & Support
 
-**Samy Alderson** – [GitHub](https://github.com/samyalderson) • [Twitter](https://twitter.com/samyalderson) • samy@alderson.dev  
+- **Author**: Samy Alderson – [GitHub](https://github.com/samyalderson) | [Twitter](https://twitter.com/samyalderson)
+- **Issues**: https://github.com/samyalderson/memtomem/issues
+- **Discussions**: https://github.com/samyalderson/memtomem/discussions
+- **Email**: samy@alderson.dev
 
-For bug reports, feature requests, or general questions, please open an **Issue** on GitHub.
+For commercial support or feature requests, please reach out via email.
 
---- 
+---
 
 *Happy coding with memtomem!*
